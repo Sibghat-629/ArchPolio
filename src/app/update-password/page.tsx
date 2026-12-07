@@ -5,13 +5,14 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { SetupNotice } from "@/components/setup-notice";
+import { isSupabaseConfigured } from "@/lib/utils";
 
 export default function UpdatePasswordPage() {
   const router = useRouter();
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [saving, setSaving] = useState(false);
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return <SetupNotice />;
+  if (!isSupabaseConfigured()) return <SetupNotice />;
 
   async function update(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

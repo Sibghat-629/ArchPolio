@@ -1,5 +1,135 @@
 # Archfolio — Complete Project Guide
 
+## Shared account and workspaces
+
+One Supabase account gives access to the four modules from `/dashboard`:
+architecture, contractor, home cost planner and material catalogue. Architect
+and contractor profiles are separate and optional. Catalogue price entry requires
+joining as a collector (or an administrator-assigned admin role).
+
+Each module has its own sidebar with its relevant pages and links to switch
+workspaces. The header's Back link returns to the relevant section or module
+overview, including when a page is opened directly.
+
+## Material catalogue setup
+
+Apply the Supabase migrations in order before using `/catalogue`, `/variants`,
+`/coverage`, or `/prices/new`. Migration `0003_material_catalogue.sql` replaces
+the old `materials` table and removes references that cannot be matched to the
+new catalogue variants; back up or migrate existing data before running it.
+Do not rerun it on a database where it has already been applied.
+
+Catalogue accounts are separate from sign-in accounts. Signed-in users can join
+as collectors; an administrator must assign admin roles through a trusted
+database connection. Admins can import the starter CSV from the catalogue
+dashboard. Imported variants do not include price observations; record actual
+material or labour prices using **Add prices**.
+
+Migration `0005_shared_material_rate_basis.sql` keeps the shared `materials`
+view read-only and replaces missing prices with null. Migration
+`0006_restore_materials_contract.sql` restores its seven-column contract;
+observation counts and quality flags come from `variant_rates` instead.
+Deploy the updated architect and contractor screens before reviewing and
+applying `0006`: older screens that depend on the extra `materials` columns
+would otherwise show prices as unavailable. The new screens work with either
+version of the view and do not treat missing prices as free materials.
+When migrations are applied through the SQL editor, reconcile migration
+history before using a migration runner.
+The contractor quote continues to use the contractor's own rate; catalogue
+ranges are reference-only. Quote prices are not fed back into the catalogue
+until the required contractor consent and a separately reviewed migration exist.
+
+Apply `supabase/migrations/0007_atomic_option_sheets.sql` before deploying the
+updated option-sheet editor. It saves each sheet and its rooms, items and
+options in one transaction, so a failed save does not remove existing data.
+Apply `supabase/migrations/0008_atomic_quotes.sql` before deploying the updated
+quote editor; quote details and lines are also saved together atomically.
+
+## Home Cost Planner
+
+The planner starts at `/home-cost`. `/explore`, `/estimate`, `/plan` and shared `/p/<share_id>`
+pages are public. `/my-plans` requires the shared Supabase login. Planner users
+can sign in with an email link; existing password logins remain available. A
+browser draft is saved locally and carried over after sign-in. Opening a saved
+plan replaces the browser draft after confirmation. Use **Start a new plan** on
+the plan page to begin another one; save the current draft first if needed.
+Public catalogue data is cached in the current browser tab for up to 30 seconds.
+Saving a price or importing catalogue data in that tab clears the cache; changes
+from other tabs or devices appear on a subsequent load after the cache expires.
+Catalogue and saved-plan details are fetched in pages so server row limits do
+not silently truncate them. If a page fails, the operation reports an error
+instead of opening an incomplete plan. A changed row count between pages also
+requires a retry; paging is not a database snapshot and cannot detect every
+concurrent change.
+The catalogue dashboard, variant directory, coverage checklist and price entry
+share the tab-local active-variant and regional rate cache. The variant and
+coverage lists render 20 matching records at a time; their filters still search
+the complete loaded catalogue. Large catalogues may require multiple requests.
+
+The private projects, option sheets, past jobs and quotes lists load 20 records
+at a time. Project photos and quote lines are fetched only for the current page;
+the lists provide previous/next controls and refresh after a deletion.
+Public portfolio and material cards defer off-screen images, while public page
+metadata and page rendering share matching database reads within each request.
+Images are still served at their original resolution.
+Apply `supabase/migrations/0009_home_plan_autosave.sql` before deploying the
+updated planner. Signed-in users' complete changes are saved automatically
+after a short delay; incomplete drafts and signed-out edits stay in the browser.
+Saving pauses on errors or version conflicts. Retry, open the latest saved plan,
+or save a new copy rather than overwriting work from another device. Drafts
+from older versions without a revision must be reopened or saved as a new copy.
+An existing unowned browser draft requires an explicit save to the signed-in
+account before automatic syncing, to avoid attaching it to the wrong account.
+The plan page can download a JSON backup and restore it as a new browser draft,
+including incomplete choices. Backups exclude account and share identifiers;
+they are unencrypted files, so keep them private. Restoring replaces the current
+browser draft and does not overwrite the original account plan. Once signed in,
+a complete restored draft is automatically saved as a new account plan.
+
+**Fit to my budget** is a rule-based comparison, not generative AI. It starts
+with the cheapest priced basic variant in the same catalogue material and unit
+(or the cheapest priced variant when no basic variant exists), then tries higher
+tier upgrades in line order against the budget's high
+estimate. Review suitability before applying; ranges use current Islamabad and
+Rawalpindi observations and are estimates, not quotes.
+
+Review and apply `supabase/migrations/0004_home_cost_planner.sql` after the
+earlier migrations, before enabling plan saving or sharing. It creates separate
+homeowner and plan tables, owner-only RLS policies and the read-only sharing
+function. It preserves existing catalogue admin and collector roles. The
+planner only reads catalogue tables and rates; plans store choices rather than
+prices. A line has no range until a material price has been recorded within
+the catalogue's 365-day window for its variant and region. Use the line's
+**Record a price** link to add a verified observation as a collector. Labour-only
+observations cannot establish a material range. Catalogue variants without observations show no price range, and the
+seeded package rates should be reviewed against actual local data before use.
+Do not rerun this migration on a database where it has already been applied.
+If it was applied through the SQL editor, reconcile the migration history before
+using a migration runner.
+
+Use the existing `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+(or `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) environment variables; never expose
+a service-role key. Configure Supabase Auth's site URL and allowed redirect URLs
+for the deployed and local `/auth/callback` URLs, and enable email magic links.
+For public sign-ups, configure a custom SMTP provider in Supabase Auth; the
+default sender is restricted to project team addresses and is not for
+production. Configure the production site URL and redirect allowlist before
+deployment, including the callback URL for each app origin.
+To enable Google sign-in, create a Google Cloud OAuth **Web application**,
+configure its consent screen and add the Supabase Google provider's callback
+URL to its authorized redirect URIs. Enter the client ID and secret directly
+in Supabase Auth's Google provider settings; do not put the secret in the app
+or repository. Add each app's `/auth/callback` to the Supabase redirect
+allowlist, then set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` for the app and
+restart or redeploy it. Until then the Google button stays disabled; existing
+email/password and email-link sign-in are unchanged.
+Open the email link in the same browser and device to carry over the local draft.
+Referral codes supplied in `?ref=CODE` are retained in a cookie for 30 days
+and recorded when a homeowner profile is first created.
+
+From `ArchPolio`, run `npm install` and `npm run dev`. Run the regression suite
+on Node.js 22.6 or newer with `npm test`.
+
 > This document explains **everything** in this repository: what the product is, every file, what each file does, and how the files connect to each other. Read it top-to-bottom and you will be able to answer almost any technical question about the project.
 
 ---
@@ -24,12 +154,12 @@ From `package.json`:
 
 | Layer | Technology | Version |
 | --- | --- | --- |
-| Framework | **Next.js** (App Router) | `16.4.0` |
+| Framework | **Next.js** (App Router) | `16.4.6` |
 | UI library | **React** / React DOM | `19.3.0` |
 | Language | **TypeScript** | `^5` |
 | Styling | **Tailwind CSS** + custom CSS | `^4` (via `@tailwindcss/turbopack`) |
 | Auth / DB / Storage | **Supabase** (`@supabase/supabase-js`, `@supabase/ssr`) | `^2.117.3`, `^0.12.7` |
-| Lint | **ESLint** + `eslint-config-next` | `^9` / `16.4.0` |
+| Lint | **ESLint** + `eslint-config-next` | `^9` / `16.4.6` |
 | Hosting (intended) | **Vercel** | — |
 
 ### Important framework note
@@ -162,9 +292,9 @@ ESLint **flat config**. Combines `eslint-config-next/core-web-vitals` and `eslin
 Template for the two required environment variables:
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
 ```
-Both are `NEXT_PUBLIC_` so they are available in the browser. Only the **anon public key** is used — never the service-role key.
+Both are `NEXT_PUBLIC_` so they are available in the browser. A legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY` is also supported. Never use the service-role key.
 
 ### `.env.local`
 The real local secrets (created by copying `.env.example`). Gitignored by the `.env*` rule.
@@ -215,7 +345,7 @@ The **entire database definition**, run once in the Supabase SQL Editor. In orde
 9. **Creates storage policies**: anyone can read; authenticated users may insert/update/delete **only inside their own folder**, enforced by `(storage.foldername(name))[1] = auth.uid()`. This is why every uploaded file path starts with the user's UUID.
 
 ### `supabase/seed.sql`
-Inserts **25 sample materials** across 5 categories (Flooring, Walls, Ceilings, Kitchen, Bathroom) with indicative PKR rate ranges and units (`sq ft`, `running ft`, `each`, `set`). Uses `on conflict (name, category) do update` so it is idempotent. These are **test values, not real quotations**.
+Legacy seed for the initial `materials` table, with indicative test values rather than real quotations. It is not compatible with the read-only view introduced by migration `0003`; use the catalogue import for the current schema.
 
 ### `src/lib/database.types.ts`
 Hand-written TypeScript mirror of the SQL schema. Defines row types (`Architect`, `Project`, `ProjectPhoto`, `Material`, `OptionSheet`, `SheetRoom`, `SheetItem`, `SheetOption`) and a `Database` type mapping each table to a generic `Table<Row>` (`Row`, `Insert`, `Update`, `Relationships`). This `Database` type is passed as the generic parameter to every Supabase client, giving **type-safe queries** throughout the app (e.g. `supabase.from("projects").select("*")` returns typed rows). If you change the DB schema, you update this file too.
@@ -226,7 +356,7 @@ Hand-written TypeScript mirror of the SQL schema. Defines row types (`Architect`
 
 ### `client.ts` — browser client
 - Marked `"use client"`.
-- `createClient()` reads `NEXT_PUBLIC_SUPABASE_URL`/`_ANON_KEY`, throws a clear error if missing, and returns a **memoized singleton** `createBrowserClient<Database>(...)`.
+- `createClient()` reads `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or the legacy `_ANON_KEY`), throws a clear error if missing, and returns a **memoized singleton** `createBrowserClient<Database>(...)`.
 - Used by every Client Component (`auth-form`, `dashboard-shell`, dashboard/projects/sheets/profile pages, etc.) for auth, queries, and file uploads.
 
 ### `server.ts` — server client
@@ -396,14 +526,15 @@ Every file path begins with the user's UUID so the storage RLS policy `(storage.
 
 ## 14. Local setup (summary)
 
-1. Create a Supabase project. In the SQL Editor run `supabase/migrations/0001_initial_schema.sql`, then `supabase/seed.sql`.
+1. Create a Supabase project and review and apply the migrations in order. See the migration and deployment precautions above. The legacy `supabase/seed.sql` targets the old `materials` table and must not be run after migration `0003`; use the catalogue import instead.
 2. In Supabase **Authentication → URL Configuration**, set Site URL `http://localhost:3000` and add `http://localhost:3000/auth/callback`. Enable email confirmation.
-3. Copy `.env.example` → `.env.local` and paste your Project URL + anon key (**never** the service-role key).
+3. Add your Project URL and publishable key to `.env.local` as `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (**never** the service-role key). The legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY` is also supported.
 4. `npm install` then `npm run dev` → http://localhost:3000. Without env vars, the landing page works and workspace pages show the setup notice.
 
 ### Development checks
 ```bash
 npm run lint
+npm test
 npx tsc --noEmit
 npm run build
 ```
@@ -412,4 +543,45 @@ npm run build
 
 ## 15. One-paragraph summary
 
-Archfolio is a Next.js 16 (App Router, React 19, Tailwind v4) TypeScript app that talks **directly** to Supabase for auth, Postgres, and file storage, with all authorization enforced by **Row Level Security** in `supabase/migrations/0001_initial_schema.sql`. A request-level `src/proxy.ts` (Next 16's renamed middleware) refreshes the session and enforces redirects. Public portfolio pages are **Server Components**; the authenticated workspace (dashboard, projects, profile, option sheets) is built from **Client Components** sharing a `DashboardShell`, typed by `src/lib/database.types.ts`, and using helpers and constants from `src/lib/utils.ts`. The two signature features are the **project portfolio** (`project-form.tsx` + storage uploads) and the **material option sheets** (`option-sheet-form.tsx` + `getMaterialRange` + print-to-PDF), backed by a seeded `materials` catalog and a strictly owner-scoped database design.
+Archfolio is a Next.js 16 (App Router, React 19, Tailwind v4) TypeScript app that talks **directly** to Supabase for auth, Postgres, and file storage, with all authorization enforced by **Row Level Security** in the Supabase migrations. A request-level `src/proxy.ts` refreshes the session and enforces redirects. Public pages are **Server Components**; authenticated workspaces use typed Supabase clients and owner-scoped database policies.
+
+## Contractor workspace
+
+The shared signup/login now opens a module dashboard. One Supabase Auth account can create both an architect profile (`/a/{username}`) and a contractor profile (`/c/{username}`); each module keeps its own profile, jobs/projects and documents.
+
+- Contractor profile, materials and public past jobs: `/contractor`, `/contractor/profile`, `/jobs`
+- Private itemised quotes: `/quotes`; quote numbers are assigned in Postgres, draft lines can be edited, final quotes are locked, and final copies can be printed/saved as PDF.
+- Apply `supabase/migrations/0001_initial_schema.sql` first, then `0002_contractor_workspace.sql`, then run `supabase/seed.sql`.
+- The existing `public.materials` table is the read-only catalogue used by this project (each row acts as a selectable material variant with a PKR range). Public profile pages read names through `contractor_public_materials`; catalogue rate ranges are not exposed to anonymous users or printed on quotes.
+- AI profile drafting and quote quick-fill still need the team's model/provider and server-side credentials before they can be safely enabled. Do not put an AI key in a `NEXT_PUBLIC_` variable.
+
+---
+
+## 16. Material Catalogue Workspace (Module 3)
+
+The internal Material Catalogue provides standardised construction and finishing specifications with dynamic price ranges for Islamabad & Rawalpindi (`isb-rwp`).
+
+### Migration
+Apply `supabase/migrations/0003_material_catalogue.sql` in the Supabase SQL Editor.
+- Enforces the 4-level hierarchy: `Stage` → `Item` (`catalogue_items`) → `Material` (`catalogue_materials`) → `Variant` (`catalogue_variants`).
+- Views:
+  - `variant_rates`: Calculates 90-day (or 365-day stale fallback) percentile ranges, 10th/90th percentile with 5+ observations or min/max with fewer, and installed rates with wastage percentage.
+  - `materials`: Replaces the placeholder table with a shared view matching `id`, `name`, `category`, `unit`, `rate_low_pkr`, `rate_high_pkr`, `updated_on` so Architect option sheets and Contractor quotes continue working seamlessly.
+  - `package_rates`: Pre-seeded with all 9 per sq ft rates for `isb-rwp` (grey structure, finishing, services across basic, standard, premium).
+- Roles: `accounts` table stores user role (`admin` or `collector`). RLS policies restrict adding observations to authenticated `admin` and `collector` members.
+
+### Routes
+- `/catalogue`: Dashboard with variant counts, coverage health, package rates table, and in-browser CSV import.
+- `/prices/new`: Phone-friendly rapid price entry with variant search, material/labour rates, shop area, and "Save and next" workflow.
+- `/coverage`: Checklist of variants needing prices (<3 observations or >30 days without prices), sorted oldest first with direct "Add price" shortcuts.
+- `/variants`: Full directory of all active variants with search, filters, installed price ranges, percentile breakdowns, and observation statistics.
+
+### CSV Import
+A 30-variant starter spreadsheet is provided in `catalogue-starter-30.csv` and `public/catalogue-starter-30.csv`.
+Run via CLI:
+```bash
+npm run import-catalogue
+# or
+node scripts/import-catalogue.mjs catalogue-starter-30.csv
+```
+Or import directly through the browser UI on `/catalogue`.

@@ -23,7 +23,8 @@ insert into public.materials (name, category, unit, rate_low_pkr, rate_high_pkr)
 ('Ceramic wall tile', 'Bathroom', 'sq ft', 180, 300),
 ('Rimless WC suite', 'Bathroom', 'each', 28000, 52000),
 ('Concealed shower set', 'Bathroom', 'set', 18000, 36000),
-('Frameless shower glass', 'Bathroom', 'sq ft', 650, 1050)
+('Frameless shower glass', 'Bathroom', 'sq ft', 650, 1050),
+('Porcelain tile skirting', 'Flooring', 'rft', 80, 180)
 on conflict (name, category) do update set
   unit = excluded.unit,
   rate_low_pkr = excluded.rate_low_pkr,

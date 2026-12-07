@@ -2,20 +2,27 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { Project, ProjectPhoto } from "@/lib/database.types";
-import { getPublicImageUrl } from "@/lib/utils";
+import { getPublicImageUrl, isSupabaseConfigured } from "@/lib/utils";
 import { CopyLinkButton } from "@/components/copy-link-button";
 
 type ProfilePageProps = { params: Promise<{ username: string }> };
 
+const loadArchitect = cache(async (username: string) => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("architects").select("*").eq("username", username).maybeSingle();
+  if (error) throw new Error(`Could not load this portfolio: ${error.message}`);
+  return data;
+});
+
 export async function generateMetadata({ params }: ProfilePageProps): Promise<Metadata> {
   const { username } = await params;
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+  if (!isSupabaseConfigured()) {
     return { title: "Architect portfolio", description: "An architect portfolio on Archfolio." };
   }
-  const supabase = await createClient();
-  const { data } = await supabase.from("architects").select("full_name, firm_name, bio, photo_path").eq("username", username).maybeSingle();
+  const data = await loadArchitect(username);
   if (!data) return { title: "Portfolio not found" };
   const image = getPublicImageUrl(data.photo_path);
   return {
@@ -33,13 +40,12 @@ export async function generateMetadata({ params }: ProfilePageProps): Promise<Me
 
 export default async function PublicProfilePage({ params }: ProfilePageProps) {
   const { username } = await params;
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+  if (!isSupabaseConfigured()) {
     return <main className="not-found-box"><h1>Portfolio unavailable</h1><p>This portfolio is not connected yet.</p></main>;
   }
-  const supabase = await createClient();
-  const { data: profile, error: profileError } = await supabase.from("architects").select("*").eq("username", username).maybeSingle();
-  if (profileError) throw new Error(`Could not load this portfolio: ${profileError.message}`);
+  const profile = await loadArchitect(username);
   if (!profile) notFound();
+  const supabase = await createClient();
   const { data: projects, error: projectsError } = await supabase.from("projects").select("*").eq("architect_id", profile.id).eq("status", "published").order("created_at", { ascending: false });
   if (projectsError) throw new Error(`Could not load published projects: ${projectsError.message}`);
   const projectRows = projects ?? [];
@@ -70,6 +76,7 @@ export default async function PublicProfilePage({ params }: ProfilePageProps) {
         <p className="public-bio">{profile.bio}</p>
         {specialties.length > 0 && <div className="public-tags">{specialties.map((item) => <span key={item}>{item}</span>)}</div>}
         {profile.typical_size && <div className="public-meta"><span>Typical project size · {profile.typical_size}</span></div>}
+        {profile.software.length > 0 && <div className="public-meta"><span>Software · {profile.software.join(", ")}</span></div>}
         <nav className="public-socials" aria-label="Social links">
           {profile.instagram_url && <a href={profile.instagram_url} target="_blank" rel="noreferrer">Instagram ↗</a>}
           {profile.behance_url && <a href={profile.behance_url} target="_blank" rel="noreferrer">Behance ↗</a>}
@@ -82,8 +89,9 @@ export default async function PublicProfilePage({ params }: ProfilePageProps) {
             {(projectRows as Project[]).map((project) => {
               const projectPhotos = (photos ?? []).filter((photo) => photo.project_id === project.id);
               const cover = projectPhotos.find((photo) => photo.id === project.cover_photo_id) ?? projectPhotos[0];
+              const coverUrl = getPublicImageUrl(cover?.storage_path ?? null);
               return <Link className="public-project-card" href={`/a/${profile.username}/${project.slug}`} key={project.id}>
-                <div className="public-project-cover" style={{ backgroundImage: `url("${getPublicImageUrl(cover?.storage_path ?? null) ?? ""}")` }} />
+                <div className="public-project-cover">{coverUrl && <Image src={coverUrl} alt="" fill sizes="(max-width: 700px) 100vw, 50vw" unoptimized />}</div>
                 <div className="public-project-copy"><h3>{project.title}</h3><p>{project.building_type}{project.city ? ` · ${project.city}` : ""}</p></div>
               </Link>;
             })}

@@ -7,7 +7,7 @@ import { ChoiceGroup } from "@/components/choice-group";
 import { DashboardShell } from "@/components/dashboard-shell";
 import type { Architect, Project, ProjectPhoto } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/client";
-import { BUILDING_TYPES, DESIGN_STYLES, getPublicImageUrl, slugify } from "@/lib/utils";
+import { BUILDING_TYPES, DESIGN_STYLES, getPublicImageUrl, isSupabaseConfigured, slugify } from "@/lib/utils";
 
 type PhotoEntry = ProjectPhoto & { url: string };
 type PendingPhoto = { id: string; file: File; url: string };
@@ -23,6 +23,7 @@ export function ProjectForm({ projectId }: { projectId?: string }) {
   const [cover, setCover] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(Boolean(projectId));
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => () => {
@@ -30,7 +31,7 @@ export function ProjectForm({ projectId }: { projectId?: string }) {
   }, []);
 
   useEffect(() => {
-    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return;
+    if (!isSupabaseConfigured()) return;
     const supabase = createClient();
     let active = true;
     void (async () => {
@@ -41,14 +42,17 @@ export function ProjectForm({ projectId }: { projectId?: string }) {
         projectId ? supabase.from("projects").select("*").eq("id", projectId).eq("architect_id", auth.user.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
       ]);
       if (!active) return;
-      if (profileResult.error || projectResult.error) setError((profileResult.error ?? projectResult.error)?.message ?? "");
+      if (profileResult.error || projectResult.error) {
+        setError((profileResult.error ?? projectResult.error)?.message ?? "Could not load the project.");
+        setLoadFailed(true);
+      }
       setProfile(profileResult.data);
       setProject(projectResult.data);
       setStyles(projectResult.data?.styles ?? []);
       if (projectResult.data) {
         const { data: photoRows, error: photosError } = await supabase.from("project_photos").select("*").eq("project_id", projectResult.data.id).order("position");
         if (!active) return;
-        if (photosError) setError(photosError.message);
+        if (photosError) { setError(photosError.message); setLoadFailed(true); }
         const entries = (photoRows ?? []).map((photo) => ({ ...photo, url: getPublicImageUrl(photo.storage_path) ?? "" }));
         setPhotos(entries);
         const primary = entries.find((photo) => photo.id === projectResult.data?.cover_photo_id) ?? entries[0];
@@ -66,7 +70,7 @@ export function ProjectForm({ projectId }: { projectId?: string }) {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!profile) return;
+    if (!profile || loadFailed) return;
     setError("");
     setSaving(true);
     const form = new FormData(event.currentTarget);
@@ -205,21 +209,21 @@ export function ProjectForm({ projectId }: { projectId?: string }) {
               setError("");
             }} /></label>
             {(visiblePhotos.length > 0 || newPhotos.length > 0) && <div className="project-photo-list">
-              {visiblePhotos.map((photo) => <label className="project-photo-tile" key={photo.id} style={{ backgroundImage: `url("${photo.url}")` }}>
-                <input aria-label="Set as cover photo" type="radio" name="cover" checked={cover === photo.id} onChange={() => setCover(photo.id)} style={{ position: "absolute", left: 6, top: 6, accentColor: "#436a56" }} />
-                <button type="button" aria-label="Remove photo" onClick={(event) => { event.preventDefault(); removePhoto(photo.id); }}>×</button>
-              </label>)}
-              {newPhotos.map((pending) => <label className="project-photo-tile" key={pending.id} style={{ backgroundImage: `url("${pending.url}")` }}>
-                <input aria-label="Set as cover photo" type="radio" name="cover" checked={cover === `new-${pending.id}`} onChange={() => setCover(`new-${pending.id}`)} style={{ position: "absolute", left: 6, top: 6, accentColor: "#436a56" }} />
-                <button type="button" aria-label="Remove photo" onClick={(event) => { event.preventDefault(); URL.revokeObjectURL(pending.url); const remaining = newPhotos.filter((photo) => photo.id !== pending.id); replacePendingPhotos(remaining); if (cover === `new-${pending.id}`) setCover(visiblePhotos[0]?.id ?? (remaining[0] ? `new-${remaining[0].id}` : "")); }}>×</button>
-              </label>)}
+              {visiblePhotos.map((photo) => <div className="project-photo-tile" key={photo.id} style={{ backgroundImage: `url("${photo.url}")` }}>
+                <label className="project-photo-cover"><input aria-label="Set as cover photo" type="radio" name="cover" checked={cover === photo.id} onChange={() => setCover(photo.id)} /><span>Cover</span></label>
+                <button type="button" aria-label="Remove photo" onClick={() => removePhoto(photo.id)}>×</button>
+              </div>)}
+              {newPhotos.map((pending) => <div className="project-photo-tile" key={pending.id} style={{ backgroundImage: `url("${pending.url}")` }}>
+                <label className="project-photo-cover"><input aria-label="Set as cover photo" type="radio" name="cover" checked={cover === `new-${pending.id}`} onChange={() => setCover(`new-${pending.id}`)} /><span>Cover</span></label>
+                <button type="button" aria-label="Remove photo" onClick={() => { URL.revokeObjectURL(pending.url); const remaining = newPhotos.filter((photo) => photo.id !== pending.id); replacePendingPhotos(remaining); if (cover === `new-${pending.id}`) setCover(visiblePhotos[0]?.id ?? (remaining[0] ? `new-${remaining[0].id}` : "")); }}>×</button>
+              </div>)}
             </div>}
             <p className="form-subtitle">The selected photo is used as the cover image.</p>
           </section>
           <section className="form-section"><h2>Ready to share?</h2><p>Drafts are only visible to you. Publish when the story is ready.</p>
             <div className="choice-grid">{(["draft", "published"] as const).map((status) => <label className="choice-chip" key={status}><input type="radio" name="status" value={status} defaultChecked={(project?.status ?? "draft") === status} />{status === "draft" ? "Save as draft" : "Publish project"}</label>)}</div>
           </section>
-          <div className="form-actions"><Link href="/projects" className="button button-quiet">Cancel</Link><button className="button button-dark" disabled={saving}>{saving ? "Saving…" : project ? "Save changes" : "Save project"}</button></div>
+          <div className="form-actions"><Link href="/projects" className="button button-quiet">Cancel</Link><button className="button button-dark" disabled={saving || loadFailed}>{saving ? "Saving…" : project ? "Save changes" : "Save project"}</button></div>
         </form>
       ) : <div className="empty-state">This project isn’t available. <Link href="/projects">Return to projects</Link></div>}
     </DashboardShell>

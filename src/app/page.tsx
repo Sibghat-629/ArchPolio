@@ -24,6 +24,13 @@ const projects = [
   },
 ];
 
+const workspaces = [
+  { number: "01", name: "Architect studio", description: "Shape your portfolio and present material choices with clarity.", href: "/dashboard", action: "Enter the studio", mark: "A" },
+  { number: "02", name: "Contractor workspace", description: "Show your craft, share past work and prepare detailed quotes.", href: "/contractor", action: "Explore workspace", mark: "C" },
+  { number: "03", name: "Home cost planner", description: "Discover materials and bring your budget into focus, room by room.", href: "/home-cost", action: "Start planning", mark: "H" },
+  { number: "04", name: "Material catalogue", description: "Explore variants and keep track of local material pricing.", href: "/catalogue", action: "Browse catalogue", mark: "M" },
+];
+
 export default function Home() {
   return (
     <main className="landing">
@@ -33,8 +40,9 @@ export default function Home() {
           <span>archfolio</span>
         </Link>
         <nav className="header-links" aria-label="Main navigation">
+          <a href="#workspaces">Workspaces</a>
+          <a href="#for-architects">Inspiration</a>
           <a href="#how-it-works">How it works</a>
-          <a href="#for-architects">For architects</a>
         </nav>
         <div className="header-actions">
           <Link className="button button-quiet" href="/login">
@@ -48,22 +56,20 @@ export default function Home() {
 
       <section className="hero">
         <div className="hero-copy">
-          <p className="eyebrow"><span className="eyebrow-dot" /> MADE FOR THE WAY YOU DESIGN</p>
-          <h1>Your work deserves <em>a better space.</em></h1>
+          <p className="eyebrow"><span className="eyebrow-dot" /> BUILT FOR THE PEOPLE WHO BUILD</p>
+          <h1>Better spaces <em>start here.</em></h1>
           <p className="hero-description">
-            A considered home for your projects, your process, and the details
-            clients remember.
+            From the first idea to the finishing detail — bring your portfolio,
+            materials and plans together in one considered workspace.
           </p>
           <div className="hero-actions">
             <Link className="button button-dark button-large" href="/signup">
               Build your portfolio <span aria-hidden="true">↗</span>
             </Link>
             <Link className="text-link" href="/login">I already have an account <span>→</span></Link>
+            <Link className="text-link" href="/home-cost">Plan a home budget <span>→</span></Link>
           </div>
-          <div className="hero-note">
-            <span className="avatar-stack" aria-hidden="true"><i>A</i><i>S</i><i>R</i></span>
-            <span>Designed for independent architects and small studios</span>
-          </div>
+          <div className="hero-note"><span className="hero-note-line" aria-hidden="true" /><span>FOR ARCHITECTS, CONTRACTORS &amp; HOMEOWNERS</span></div>
         </div>
         <div className="hero-art">
           <div
@@ -72,23 +78,37 @@ export default function Home() {
             aria-label="Warm, minimalist architectural interior"
           />
           <div className="photo-label">
-            <span>01 — 04</span>
+            <span>DESIGNED WITH INTENTION</span>
             <span>Spaces that tell a story</span>
             <span aria-hidden="true">↗</span>
           </div>
           <div className="floating-card">
             <span className="floating-icon">✳</span>
-            <span><strong>One link.</strong><br />Your whole body of work.</span>
+            <span><strong>Thoughtfully connected.</strong><br />Every detail, in its place.</span>
           </div>
           <span className="art-stamp">ISLAMABAD · PAKISTAN</span>
         </div>
         <div className="hero-index" aria-hidden="true">A / 01</div>
       </section>
 
+      <section className="landing-workspaces" id="workspaces">
+        <div className="section-heading">
+          <div><p className="eyebrow">FOUR WORKSPACES · ONE ACCOUNT</p><h2>Made for every <em>stage of the journey.</em></h2></div>
+          <p className="workspace-intro">A more considered way to share your work, make decisions and bring a space to life.</p>
+        </div>
+        <div className="landing-workspace-grid">
+          {workspaces.map((workspace) => <Link className="landing-workspace" href={workspace.href} key={workspace.number}>
+            <div className="landing-workspace-top"><span className="landing-workspace-mark">{workspace.mark}</span><span>{workspace.number} / 04</span></div>
+            <div><h3>{workspace.name}</h3><p>{workspace.description}</p></div>
+            <span className="landing-workspace-action">{workspace.action}<span aria-hidden="true">↗</span></span>
+          </Link>)}
+        </div>
+      </section>
+
       <section className="work-preview" id="for-architects">
         <div className="section-heading">
           <div>
-            <p className="eyebrow">A PORTFOLIO THAT FEELS LIKE YOU</p>
+            <p className="eyebrow">PORTFOLIO INSPIRATION · EXAMPLE PROJECTS</p>
             <h2>Thoughtful work, <em>beautifully shared.</em></h2>
           </div>
           <Link className="text-link" href="/signup">Make yours <span>↗</span></Link>
@@ -114,7 +134,7 @@ export default function Home() {
         <div className="how-steps">
           <article><span>01</span><h3>Make it yours</h3><p>Set up a profile that reflects your studio, your specialties, and how you think.</p></article>
           <article><span>02</span><h3>Show the work</h3><p>Give every project its own story, then share everything with one simple link.</p></article>
-          <article><span>03</span><h3>Make decisions easier</h3><p>Put material options and indicative costs in a clear sheet clients can compare.</p></article>
+          <article><span>03</span><h3>Quote with confidence</h3><p>Contractors can prepare clear, itemised quotes alongside architect material option sheets.</p></article>
         </div>
       </section>
 

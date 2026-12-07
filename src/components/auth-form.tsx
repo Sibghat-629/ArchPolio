@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { authCallbackUrl, safeNextPath } from "@/lib/utils";
 
 type AuthMode = "login" | "signup" | "reset";
 
@@ -15,7 +16,7 @@ const copy = {
   },
   signup: {
     heading: "Start with a good foundation.",
-    intro: "Create an account. Your portfolio is only a few thoughtful details away.",
+    intro: "Create one account for all four workspaces: architecture, contractor, home planning and the material catalogue.",
     button: "Create your account",
   },
   reset: {
@@ -25,11 +26,31 @@ const copy = {
   },
 };
 
-export function AuthForm({ mode }: { mode: AuthMode }) {
+export function AuthForm({ mode, plannerLogin = false, initialError = "", requestedNext }: { mode: AuthMode; plannerLogin?: boolean; initialError?: string; requestedNext?: string }) {
   const router = useRouter();
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [magicLink, setMagicLink] = useState(plannerLogin);
+  const googleEnabled = process.env.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED === "true";
+
+  async function signInWithGoogle() {
+    setError("");
+    setMessage("");
+    setLoading(true);
+    try {
+      const { data, error: authError } = await createClient().auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: authCallbackUrl(window.location.origin, requestedNext) },
+      });
+      if (authError) throw authError;
+      if (!data.url) throw new Error("Google sign-in could not be started. Please try again.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not start Google sign-in. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,15 +62,27 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
     const password = String(form.get("password") ?? "");
     try {
       const supabase = createClient();
+      const next = safeNextPath(requestedNext);
+      if (mode === "login" && magicLink) {
+        const { error: authError } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: authCallbackUrl(window.location.origin, next) } });
+        if (authError) throw authError;
+        setMessage("Check your inbox for your sign-in link.");
+        return;
+      }
       if (mode === "signup") {
-        const { error: authError } = await supabase.auth.signUp({
+        const { data, error: authError } = await supabase.auth.signUp({
           email,
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback?next=/onboarding`,
+            emailRedirectTo: authCallbackUrl(window.location.origin, next),
           },
         });
         if (authError) throw authError;
+        if (data.session) {
+          router.replace(next);
+          router.refresh();
+          return;
+        }
         setMessage("Check your inbox to confirm your email. Your secure onboarding link is on its way.");
         return;
       }
@@ -59,7 +92,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
           password,
         });
         if (authError) throw authError;
-        router.replace("/dashboard");
+        router.replace(next);
         router.refresh();
         return;
       }
@@ -77,6 +110,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   }
 
   const text = copy[mode];
+  const authQuery = requestedNext ? `?next=${encodeURIComponent(safeNextPath(requestedNext))}` : "";
   return (
     <main className="auth-page">
       <aside className="auth-aside">
@@ -84,36 +118,43 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
         <div className="auth-aside-copy">
           <p className="eyebrow"><span className="eyebrow-dot" /> YOUR WORK, WITH ROOM TO BREATHE</p>
           <h1>Good spaces<br />start with a story.</h1>
-          <p>A portfolio, a project library, and a clearer way to help clients choose.</p>
+          <p>One login for your architecture portfolio, contractor work, home plans and material catalogue.</p>
         </div>
         <span className="auth-aside-foot">A considered space for architecture · Pakistan</span>
       </aside>
       <section className="auth-content">
         <div className="form-panel">
-          <p className="eyebrow">{mode === "signup" ? "YOUR STUDIO, YOUR SPACE" : "ARCHITECT WORKSPACE"}</p>
+          <p className="eyebrow">{mode === "signup" ? "ONE ACCOUNT · FOUR WORKSPACES" : "YOUR WORKSPACE"}</p>
           <h2>{text.heading}</h2>
           <p className="form-subtitle">{text.intro}</p>
           {error && <p className="form-error" role="alert">{error}</p>}
           {message && <p className="form-success" role="status">{message}</p>}
+          {mode !== "reset" && <>
+            <button className="button button-quiet" type="button" disabled={loading || !googleEnabled} onClick={() => void signInWithGoogle()}>
+              Continue with Google
+            </button>
+            {!googleEnabled && <p className="form-foot">Google sign-in is not configured yet.</p>}
+            <hr className="form-divider" />
+          </>}
           <form onSubmit={submit}>
             <label className="field">
               <span>Email address</span>
               <input name="email" type="email" autoComplete="email" placeholder="you@yourstudio.com" required />
             </label>
-            {mode !== "reset" && (
+            {mode !== "reset" && !magicLink && (
               <label className="field">
                 <span>Password</span>
                 <input name="password" type="password" minLength={8} autoComplete={mode === "signup" ? "new-password" : "current-password"} placeholder="At least 8 characters" required />
               </label>
             )}
-            {mode === "login" && <div className="form-inline"><span>Keep your account secure.</span><Link href="/reset">Forgot password?</Link></div>}
+            {mode === "login" && <div className="form-inline"><button type="button" onClick={() => setMagicLink(!magicLink)}>{magicLink ? "Use password instead" : "Email me a sign-in link"}</button>{!magicLink && <Link href="/reset">Forgot password?</Link>}</div>}
             <button className="button button-dark" type="submit" disabled={loading}>
-              {loading ? "Please wait…" : text.button}
+              {loading ? "Please wait…" : magicLink ? "Send sign-in link" : text.button}
             </button>
           </form>
           <div className="form-foot">
-            {mode === "signup" ? <>Already have a portfolio? <Link href="/login">Log in</Link></> :
-              mode === "login" ? <>New to Archfolio? <Link href="/signup">Create an account</Link></> :
+            {mode === "signup" ? <>Already have a portfolio? <Link href={`/login${authQuery}`}>Log in</Link></> :
+              mode === "login" ? <>New to Archfolio? <Link href={`/signup${authQuery}`}>Create an account</Link></> :
                 <>Remembered your password? <Link href="/login">Back to login</Link></>}
           </div>
           <hr className="form-divider" />

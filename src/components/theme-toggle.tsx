@@ -12,9 +12,15 @@ function getPreferredTheme() {
 }
 
 export function ThemeToggle() {
-  const [isDark, setIsDark] = useState(
-    () => typeof window !== "undefined" && getPreferredTheme() === "dark",
-  );
+  const [isDark, setIsDark] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) setIsDark(getPreferredTheme() === "dark");
+    });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = isDark ? "dark" : "light";

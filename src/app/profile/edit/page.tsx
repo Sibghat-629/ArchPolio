@@ -8,7 +8,7 @@ import { ChoiceGroup } from "@/components/choice-group";
 import { DashboardShell } from "@/components/dashboard-shell";
 import type { Architect } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/client";
-import { BUILDING_TYPES, DESIGN_STYLES, SOFTWARE, getPublicImageUrl, isValidWebUrl } from "@/lib/utils";
+import { BUILDING_TYPES, DESIGN_STYLES, SOFTWARE, getPublicImageUrl, isSupabaseConfigured, isValidWebUrl } from "@/lib/utils";
 
 type ProfileForm = Omit<Architect, "id" | "created_at" | "updated_at">;
 
@@ -21,11 +21,12 @@ export default function EditProfilePage() {
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return;
+    if (!isSupabaseConfigured()) return;
     const supabase = createClient();
     let active = true;
     void (async () => {
@@ -51,6 +52,7 @@ export default function EditProfilePage() {
     event.preventDefault();
     if (!profile) return;
     setError("");
+    setSuccess("");
     setSaving(true);
     const form = new FormData(event.currentTarget);
     const values = Object.fromEntries(form.entries());
@@ -116,6 +118,7 @@ export default function EditProfilePage() {
       setProfile({ ...profile, ...update });
       setPhoto(null);
       setPhotoPreview(null);
+      setSuccess("Profile saved.");
       router.refresh();
     } catch (cause) {
       if (uploadedPath && !profileSaved) {
@@ -131,8 +134,9 @@ export default function EditProfilePage() {
     <DashboardShell title="My profile" profile={profile}>
       <div className="page-heading"><div><p className="eyebrow">THE PERSON BEHIND THE WORK</p><h1>Your profile</h1><p>Give clients a feel for who you are and how you work.</p></div>{profile && <Link className="button button-quiet" href={`/a/${profile.username}`} target="_blank">Preview profile&nbsp; ↗</Link>}</div>
       {error && <p className="form-error" role="alert">{error}</p>}
+      {success && <p className="form-success" role="status">{success}</p>}
       {loading ? <div className="loading-screen">Loading your profile…</div> : !profile ? <div className="empty-state">Choose your public username before filling in your profile. <Link href="/onboarding">Set up username →</Link></div> : (
-        <form className="form-card" onSubmit={save}>
+        <form className="form-card" onSubmit={save} onChange={() => setSuccess("")}>
           <section className="form-section"><h2>Your studio</h2><p>The details clients see first.</p>
             <div className="upload-box">
               {photoUrl ? <Image className="upload-preview" src={photoUrl} width={54} height={54} unoptimized alt="Profile photo preview" /> : <span className="upload-preview" aria-hidden="true" />}

@@ -1,0 +1,53 @@
+.hp { min-height: 100vh; background: #f7f6f1; color: #23332c; }
+.hp-header { max-width: 1280px; margin: auto; padding: 22px 5%; display: flex; align-items: center; justify-content: space-between; gap: 20px; border-bottom: 1px solid #dfe4dc; }
+.hp-header nav { display: flex; gap: 22px; flex-wrap: wrap; font-size: 13px; font-weight: 600; }
+.hp-header a:hover, .hp a:hover { color: #4a8069; }
+.hp-brand { font-family: Georgia, serif; font-size: 23px; font-weight: bold; white-space: nowrap; }
+.hp-brand span { display: block; font: 10px Arial, sans-serif; text-transform: uppercase; letter-spacing: .14em; color: #687970; margin-top: 3px; }
+.hp-main { max-width: 1200px; margin: auto; padding: 52px 5% 90px; }
+.hp h1, .hp h2, .hp h3, .hp p { margin-top: 0; }
+.hp h1 { font: 48px/1.05 Georgia, serif; letter-spacing: -.03em; max-width: 780px; margin-bottom: 18px; }
+.hp h2 { font: 30px Georgia, serif; margin-bottom: 16px; }
+.hp h3 { font: 21px Georgia, serif; margin-bottom: 8px; }
+.hp p { line-height: 1.55; }
+.hp-intro { max-width: 650px; color: #687970; font-size: 17px; }
+.hp-eyebrow { color: #63816f; text-transform: uppercase; letter-spacing: .15em; font-weight: 700; font-size: 11px; }
+.hp-actions, .hp-controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin: 24px 0; }
+.hp-controls > label { flex: 1 1 200px; min-width: 0; }
+.hp button, .hp .hp-button { display: inline-flex; align-items: center; justify-content: center; border: 1px solid #385d4c; background: #385d4c; color: white; border-radius: 4px; padding: 11px 16px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.hp button:hover, .hp .hp-button:hover { background: #264438; color: white; }
+.hp button:disabled { opacity: .5; cursor: not-allowed; }
+.hp button.hp-secondary, .hp .hp-button.hp-secondary { background: transparent; color: #385d4c; }
+.hp label { display: grid; gap: 6px; font-size: 12px; font-weight: 700; color: #52665a; }
+.hp input, .hp select { min-width: 0; width: 100%; background: white; border: 1px solid #cbd6cc; border-radius: 4px; padding: 10px; color: #23332c; }
+.hp input[type=checkbox] { width: auto; }
+.hp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+.hp-card { background: white; border: 1px solid #dfe6dc; border-radius: 7px; padding: 20px; min-width: 0; }
+.hp-variant { display: block; }
+.hp-photo { position: relative; height: 170px; overflow: hidden; margin: -20px -20px 16px; border-radius: 7px 7px 0 0; }
+.hp-photo img { object-fit: cover; }
+.hp-placeholder { background: #e8eee7; display: grid; place-items: center; color: #829287; font-size: 12px; }
+.hp-tag { display: inline-block; background: #edf3eb; color: #51735d; text-transform: capitalize; padding: 5px 8px; border-radius: 3px; font-size: 11px; margin-bottom: 10px; }
+.hp-price strong, .hp-price small { display: block; line-height: 1.5; }
+.hp-price small, .hp-muted { color: #76847a; font-size: 12px; }
+.hp-section { margin-top: 44px; }
+.hp-error { color: #9e382e; background: #fff1ee; padding: 12px; border-radius: 4px; }
+.hp-success { color: #315d40; background: #e9f4e9; padding: 12px; border-radius: 4px; }
+.hp-stack { display: grid; gap: 14px; }
+.hp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.hp-row > label { flex: 1 1 150px; min-width: 0; }
+.hp-room-header { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.hp-room-header > label { flex: 1 1 200px; min-width: 0; }
+.hp-room-actions { flex: 0 1 auto; }
+.hp-card, .hp-row, .hp-header nav { overflow-wrap: anywhere; }
+.hp-muted a { color: #385d4c; text-decoration: underline; }
+.hp-divider { border: 0; border-top: 1px solid #e4e9e2; margin: 18px 0; }
+.hp-footer { border-top: 1px solid #dfe4dc; padding: 24px 5%; color: #718075; font-size: 12px; text-align: center; }
+@media (max-width: 600px) {
+  .hp-header { align-items: flex-start; flex-direction: column; }
+  .hp-header nav { gap: 14px; }
+  .hp-main { padding-top: 38px; }
+  .hp h1 { font-size: 38px; }
+  .hp-grid { grid-template-columns: 1fr; }
+  .hp-room-header > label { flex-basis: 100%; }
+}

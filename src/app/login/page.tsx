@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { AuthForm } from "@/components/auth-form";
 import { SetupNotice } from "@/components/setup-notice";
+import { isSupabaseConfigured } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Log in" };
 
-export default function LoginPage() {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
+  if (!isSupabaseConfigured()) {
     return <SetupNotice />;
   }
-  return <AuthForm mode="login" />;
+  const params = await searchParams;
+  return <AuthForm mode="login" plannerLogin={params.next?.startsWith("/plan") || params.next?.startsWith("/my-plans")} initialError={params.error} requestedNext={params.next} />;
 }
